@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사다리타기 · 온라인 랜덤 사다리 게임 (공정한 확률)</title>
+<meta name="description" content="이름과 결과(당첨·꽝·벌칙)를 넣으면 사다리를 그려 누가 무엇에 걸렸는지 보여주는 무료 온라인 사다리타기. 모든 결과가 정확히 같은 확률로 나오도록 만들었습니다. 최대 20명.">
+<link rel="canonical" href="https://kyoobaeklee.github.io/ladder-game/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="사다리타기 — 공정한 온라인 사다리 게임">
+<meta property="og:description" content="종이 사다리는 1번이 1번에 걸릴 확률이 더 높습니다. 모든 결과가 같은 확률인 사다리타기.">
+<meta property="og:url" content="https://kyoobaeklee.github.io/ladder-game/">
+<meta property="og:locale" content="ko_KR">
+<style>
+  :root { --c:#1f6feb; --bg:#f6f8fa; --warn:#cf222e; --ok:#1a7f37; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; background:var(--bg); color:#1f2328; line-height:1.6; }
+  main { max-width:640px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:8px 0 4px; }
+  h2 { font-size:1.15rem; margin-top:32px; }
+  h3 { font-size:1rem; margin:16px 0 4px; }
+  .card { background:#fff; border:1px solid #d0d7de; border-radius:12px; padding:16px; margin:16px 0; }
+  label { display:block; font-weight:600; margin:12px 0 4px; }
+  input, select { width:100%; font-size:1.1rem; padding:9px; border:1px solid #d0d7de; border-radius:8px; background:#fff; }
+  .row { display:flex; gap:8px; } .row > div { flex:1; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; }
+  td, th { padding:8px 4px; border-bottom:1px solid #eaeef2; text-align:left; }
+  td:last-child, th:last-child { text-align:right; font-weight:600; }
+  tr.big td { font-size:1.2rem; color:var(--c); }
+  .sub { color:#59636e; font-size:.9rem; }
+  a.next { display:block; background:#fff; border:1px solid var(--c); border-radius:12px; padding:12px 16px; margin:8px 0; color:var(--c); font-weight:600; text-decoration:none; }
+  .src { background:#fff8e1; border:1px solid #f0d58c; border-radius:12px; padding:12px 16px; font-size:.9rem; }
+  footer { color:#59636e; font-size:.85rem; margin:32px 0; }
+  textarea { width:100%; font-size:1rem; padding:9px; border:1px solid #d0d7de; border-radius:8px; font-family:inherit; }
+  button { font-size:1rem; padding:10px 14px; border-radius:8px; border:1px solid var(--c); background:var(--c); color:#fff; font-weight:600; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--c); }
+  .who { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; } .who button { padding:6px 10px; font-size:.95rem; }
+  #board { width:100%; overflow-x:auto; } #board svg { display:block; margin:0 auto; max-width:100%; height:auto; }
+  .err { color:var(--warn); font-weight:600; }
+</style>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9707890119479925" crossorigin="anonymous"></script>
+</head>
+<body>
+<main>
+<h1>사다리타기 (온라인 사다리 게임)</h1>
+<p class="sub">이름과 결과를 넣고 사다리를 만드세요. 이름을 누르면 그 사람이 내려가는 길이 그려집니다. 결과는 휴대폰 안에서만 계산되고 어디에도 저장되지 않습니다.</p>
+
+<section class="card" aria-label="사다리 설정">
+  <label for="names">참가자 (줄바꿈이나 쉼표로 구분, 2~20명)</label>
+  <textarea id="names" rows="3">민수, 지영, 현우, 수아, 태민</textarea>
+  <label for="results">결과 (참가자 수보다 적으면 나머지는 '꽝')</label>
+  <textarea id="results" rows="2">커피 쏘기, 꽝, 꽝, 청소, 꽝</textarea>
+  <div class="row" style="margin-top:10px"><div><label for="quick">빠른 채우기</label><select id="quick"><option value="">직접 입력</option><option value="1">당첨 1명 + 나머지 꽝</option><option value="2">당첨 2명 + 나머지 꽝</option><option value="num">순서 정하기 (1번, 2번 …)</option><option value="team">두 팀 나누기 (A팀·B팀)</option></select></div></div>
+  <p style="margin-top:14px"><button id="go">사다리 만들기</button> <button id="all" class="ghost">전체 결과 보기</button></p>
+  <p id="msg" class="err" role="alert"></p>
+</section>
+
+<section class="card" aria-label="사다리">
+  <div class="who" id="who"></div>
+  <div id="board"></div>
+  <p id="pick" aria-live="polite" style="font-weight:600;font-size:1.1rem"></p>
+  <table id="table" hidden><thead><tr><th>참가자</th><th>결과</th></tr></thead><tbody></tbody></table>
+</section>
+
+<article>
+<h2>종이 사다리는 공정하지 않습니다</h2>
+<p>종이에 세로줄을 긋고 가로선을 아무 데나 몇 개 그어 내려가는 보통 사다리는, 생각과 달리 모든 결과가 같은 확률로 나오지 않습니다. 가로선 하나는 이웃한 두 줄만 바꾸기 때문에, 가로선이 적으면 대부분 사람이 <b>출발한 자리 근처</b>에 도착합니다. 특히 양 끝 줄은 옆 줄이 하나뿐이라 자기 자리에 그대로 떨어질 확률이 더 큽니다.</p>
+<p>5명이 하는 사다리에 가로선 10개를 무작위로 그었을 때, 사람마다 <b>바로 아래 결과</b>에 걸릴 확률을 정확히 계산하면 다음과 같습니다. 공정하다면 모두 20%여야 합니다.</p>
+<table>
+<tr><th>출발 위치</th><th>가로선 10개</th><th>가로선 30개</th></tr>
+<tr><td>1번 (맨 왼쪽)</td><td>33.6%</td><td>21.8%</td></tr>
+<tr><td>2번</td><td>25.1%</td><td>20.7%</td></tr>
+<tr><td>3번 (가운데)</td><td>20.6%</td><td>20.0%</td></tr>
+<tr><td>4번</td><td>25.1%</td><td>20.7%</td></tr>
+<tr><td>5번 (맨 오른쪽)</td><td>33.6%</td><td>21.8%</td></tr>
+</table>
+<p>가로선 10개짜리 사다리라면 맨 왼쪽 사람은 바로 아래 '당첨'에 걸릴 확률이 공정한 값보다 1.7배쯤 높습니다. 그래서 결과가 어디 있는지 보고 출발 위치를 고르면 유리해집니다. 가로선을 아주 많이 그으면 차이가 줄지만 0이 되지는 않습니다. 또 가로선 개수가 짝수인지 홀수인지에 따라 아예 나올 수 없는 결과 조합이 절반 생깁니다(<a href="https://en.wikipedia.org/wiki/Ghost_leg">위키백과 Ghost leg</a>).</p>
+
+<h2>이 사다리타기는 어떻게 공정하게 만들었나</h2>
+<p>이 페이지는 순서를 거꾸로 합니다. 먼저 <b>누가 어떤 결과를 받을지</b>를 브라우저의 암호용 난수(crypto.getRandomValues)와 피셔–예이츠 섞기로 뽑습니다. 이 방법은 n명일 때 가능한 n! 가지 결과가 모두 정확히 1/n! 확률로 나옵니다. 그다음 무작위 가로선을 긋고, 그 끝에 뽑은 결과가 정확히 나오도록 이웃한 줄끼리 자리를 바꾸는 가로선을 이어 그려 사다리를 완성합니다. 따라서 어느 자리에서 출발하든 각 결과에 걸릴 확률은 정확히 1/n입니다. 5명이면 누구나 20%, 10명이면 10%입니다.</p>
+<p>계산 코드는 페이지에 그대로 공개돼 있고(ladder.js), 2~7명의 모든 결과 조합(최대 5,040가지)에 대해 그린 사다리가 뽑은 결과와 정확히 일치하는지, 2~20명 무작위 사다리 3,800개도 뽑은 결과대로 도착하는지, 4명 사다리를 48,000번 돌려 24가지 결과가 고르게 나오는지 자체검사로 확인합니다.</p>
+
+<h2>사용법</h2>
+<h3>1. 참가자와 결과 입력</h3>
+<p>이름을 쉼표나 줄바꿈으로 구분해 넣습니다. 결과는 '커피 쏘기, 꽝, 꽝'처럼 적고, 참가자 수보다 적으면 남는 칸은 자동으로 '꽝'이 됩니다. 결과가 더 많으면 사다리를 만들 수 없으니 개수를 맞춰 주세요. '빠른 채우기'로 당첨 1~2명, 순서 정하기, 두 팀 나누기를 한 번에 채울 수 있습니다.</p>
+<h3>2. 사다리 만들기 → 이름 누르기</h3>
+<p>'사다리 만들기'를 누를 때마다 새로 추첨합니다. 결과는 사다리 아래에 가려져 있고, 이름을 누르면 그 사람의 길이 색으로 그려지며 결과가 열립니다. 한 번에 모두 보려면 '전체 결과 보기'를 누르세요.</p>
+<h3>3. 다시 하기</h3>
+<p>마음에 안 들어 다시 돌리는 것도 공정함을 깨뜨립니다. 시작 전에 "첫 결과로 정한다"고 약속해 두는 것이 좋습니다.</p>
+
+<h2>이럴 때 쓰세요</h2>
+<p>점심값·커피 내기, 발표 순서와 청소 당번 정하기, 경품 추첨, 조 편성, 자리 배치처럼 여럿이 공평하게 나눠야 할 때 씁니다. 순서를 정할 때는 결과에 1번, 2번 …을 넣으면 되고, 두 팀을 나눌 때는 A팀과 B팀을 절반씩 넣으면 됩니다. 인원이 홀수면 한 팀이 1명 많아집니다.</p>
+
+<h2>자주 묻는 질문</h2>
+<h3>사다리 모양을 보고 유리한 자리를 고를 수 있나요?</h3>
+<p>아닙니다. 결과를 먼저 공정하게 뽑고 사다리를 맞춰 그리기 때문에, 출발 위치와 상관없이 모든 결과의 확률이 같습니다. 사다리를 만들기 전에는 아무도 결과를 알 수 없습니다.</p>
+<h3>가로선이 붙어 있거나 너무 적어 보여요.</h3>
+<p>위쪽은 무작위 가로선으로 섞고, 아래쪽에 뽑아 둔 결과로 맞춰 주는 가로선을 이어 긋습니다. 그래서 사다리 모양은 매번 다르지만, 가로선 수와 위치는 확률에 영향을 주지 않습니다. 같은 높이의 가로선은 서로 붙지 않게 배치해 길이 헷갈리지 않습니다.</p>
+<h3>최대 몇 명까지 되나요?</h3>
+<p>20명까지입니다. 그보다 많으면 휴대폰 화면에서 줄이 너무 촘촘해집니다. 큰 모임은 조를 나눠 두 번 하세요.</p>
+<h3>입력한 이름이 저장되나요?</h3>
+<p>아니요. 모든 계산은 브라우저 안에서만 이뤄지고 서버로 보내지 않습니다. 새로 고치면 처음 예시로 돌아갑니다.</p>
+
+<div class="src">
+<b>기준과 출처</b> (확인일 2026-12-07)<br>
+· 섞기: 피셔–예이츠 셔플, 각 순열 확률 1/n! (<a href="https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle">위키백과</a>). 난수: <a href="https://developer.mozilla.org/ko/docs/Web/API/Crypto/getRandomValues">MDN crypto.getRandomValues</a>, 나머지 치우침 없이 거절 표본 사용<br>
+· 종이 사다리 확률표: 가로선을 이웃한 두 줄 중 같은 확률로 하나씩 긋는다는 가정(가정)으로 정확히 계산한 값. 사다리가 균등하지 않다는 분석은 <a href="https://en.wikipedia.org/wiki/Ghost_leg">Ghost leg</a>, <a href="https://repository.kulib.kyoto-u.ac.jp/server/api/core/bitstreams/51d032f6-4d6c-4672-9c73-7cca3fe9fd4b/content">교토대 논문(랜덤 아미다쿠지)</a> 참고<br>
+· 계산식은 node ladder.js 자체검사로 검증합니다. 연도별로 바뀌는 기준이 없습니다.
+</div>
+
+<h2>다른 도구</h2>
+<a class="next" href="/percent-calc/">확률·비율 계산 → 퍼센트 계산기</a>
+<a class="next" href="/date-calc/">약속 날짜 정하기 → 날짜·D-day 계산기</a>
+<a class="next" href="/">계산기 모음 전체 보기</a>
+</article>
+
+<!-- tool-nav -->
+<nav aria-label="무료 계산기 전체" style="margin:28px 0 0;padding:14px 16px;border-top:1px solid #d0d7de;font-size:.92rem;line-height:1.9"><b>무료 계산기 전체</b><br><a href="/alba-calc/">주휴수당·알바 월급 계산기</a> · <a href="/salary-calc/">연봉 실수령액 계산기</a> · <a href="/severance-calc/">퇴직금 계산기</a> · <a href="/leave-calc/">연차 계산기</a> · <a href="/savings-calc/">예금·적금 이자 계산기</a> · <a href="/pyeong-calc/">평수 계산기</a> · <a href="/char-count/">글자수 세기</a> · <a href="/age-calc/">만 나이 계산기</a> · <a href="/brokerage-fee/">중개수수료(복비) 계산기</a> · <a href="/acquisition-tax/">취득세 계산기</a> · <a href="/gift-tax/">증여세 계산기</a> · <a href="/elec-calc/">전기요금 계산기</a> · <a href="/date-calc/">날짜·D-day·영업일 계산기</a> · <a href="/loan-calc/">대출 이자 계산기</a> · <a href="/stock-avg/">물타기·평단가 계산기</a> · <a href="/vat-calc/">부가세 계산기</a> · <a href="/discharge-calc/">전역일 계산기</a> · <a href="/bmi-calc/">BMI·비만도 계산기</a> · <a href="/bmr-calc/">기초대사량 계산기</a> · <a href="/ovulation-calc/">배란일·임신 주수 계산기</a> · <a href="/car-tax/">자동차세 계산기</a> · <a href="/yearend-calc/">연말정산 계산기</a> · <a href="/insurance-calc/">4대보험 계산기</a> · <a href="/gpa-calc/">학점 계산기</a> · <a href="/">계산기 모음 홈</a></nav>
+<!-- /tool-nav -->
+<footer>
+  이 사다리타기는 놀이·추첨 보조용입니다. 돈을 거는 도박에 쓰지 마세요.
+</footer>
+</main>
+<img src="https://hits.sh/kyoobaeklee.github.io/ladder-game.svg" alt="" width="1" height="1" style="position:absolute;left:-9999px">
+<script src="ladder.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var rnd = function () { return crypto.getRandomValues(new Uint32Array(1))[0]; };
+var esc = function (s) { return s.replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+var list = function (id) { return $(id).value.split(/[\n,]/).map(function (s) { return s.trim(); }).filter(Boolean); };
+var S = null, COLORS = ['#cf222e', '#1f6feb', '#1a7f37', '#8250df', '#bf8700', '#e16f24', '#0969da', '#bf3989'];
+var W = 64, H = 26, TOP = 44, BOT = 50;
+function make() {
+  var names = list('names'), res = list('results');
+  $('msg').textContent = '';
+  if (names.length < 2 || names.length > 20) { $('msg').textContent = '참가자는 2~20명이어야 합니다.'; return; }
+  if (res.length > names.length) { $('msg').textContent = '결과(' + res.length + '개)가 참가자(' + names.length + '명)보다 많습니다.'; return; }
+  while (res.length < names.length) res.push('꽝');
+  var perm = shuffle(names.length, rnd), rows = ladderLook(perm, rnd, Math.max(6, names.length));
+  S = { names: names, res: res, perm: perm, rows: rows, top: 1, shown: {} };
+  $('table').hidden = true; $('pick').textContent = '';
+  $('who').innerHTML = names.map(function (n, i) { return '<button class="ghost" data-i="' + i + '">' + esc(n) + '</button>'; }).join('');
+  draw();
+}
+function y(r) { return TOP + (S.top + r) * H; }
+function draw() {
+  var n = S.names.length, total = S.rows.length + S.top * 2, w = 20 + n * W, h = TOP + total * H + BOT;
+  var x = function (c) { return 10 + W / 2 + c * W; }, s = '';
+  for (var c = 0; c < n; c++) {
+    s += '<line x1="' + x(c) + '" y1="' + TOP + '" x2="' + x(c) + '" y2="' + (h - BOT) + '" stroke="#57606a" stroke-width="2"/>';
+    s += '<text x="' + x(c) + '" y="' + (TOP - 12) + '" text-anchor="middle" font-size="13" font-weight="600">' + esc(S.names[c].slice(0, 6)) + '</text>';
+  }
+  S.rows.forEach(function (row, r) { row.forEach(function (c) { s += '<line x1="' + x(c) + '" y1="' + y(r) + '" x2="' + x(c + 1) + '" y2="' + y(r) + '" stroke="#57606a" stroke-width="2"/>'; }); });
+  Object.keys(S.shown).forEach(function (i) { i = +i; var col = COLORS[i % COLORS.length], c = i, pts = [[x(c), TOP]];
+    S.rows.forEach(function (row, r) { var to = row.indexOf(c) >= 0 ? c + 1 : row.indexOf(c - 1) >= 0 ? c - 1 : c; if (to !== c) { pts.push([x(c), y(r)], [x(to), y(r)]); c = to; } });
+    pts.push([x(c), h - BOT]);
+    s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="5" stroke-linejoin="round" opacity=".85"/>'; });
+  for (c = 0; c < n; c++) {
+    var owner = S.perm.indexOf(c), open = owner in S.shown;
+    s += '<text x="' + x(c) + '" y="' + (h - BOT + 22) + '" text-anchor="middle" font-size="13" font-weight="600" fill="' + (open ? COLORS[owner % COLORS.length] : '#8c959f') + '">' + (open ? esc(S.res[c].slice(0, 6)) : '?') + '</text>';
+  }
+  $('board').innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" role="img" aria-label="사다리 그림">' + s + '</svg>';
+}
+function show(i) { S.shown[i] = 1; draw(); $('pick').textContent = S.names[i] + ' → ' + S.res[S.perm[i]]; }
+$('who').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && S) show(+b.dataset.i); });
+$('go').addEventListener('click', make);
+$('all').addEventListener('click', function () {
+  if (!S) return; S.names.forEach(function (_, i) { S.shown[i] = 1; }); draw(); $('pick').textContent = '';
+  $('table').querySelector('tbody').innerHTML = S.names.map(function (n, i) { return '<tr><td>' + esc(n) + '</td><td>' + esc(S.res[S.perm[i]]) + '</td></tr>'; }).join('');
+  $('table').hidden = false;
+});
+$('quick').addEventListener('change', function () {
+  var n = list('names').length, v = this.value, r = [];
+  for (var i = 0; i < n; i++) r.push(v === 'num' ? (i + 1) + '번' : v === 'team' ? (i < Math.ceil(n / 2) ? 'A팀' : 'B팀') : i < +v ? '당첨' : '꽝');
+  if (v) $('results').value = r.join(', ');
+});
+make();
+</script>
+<p style="text-align:center;font-size:.85rem;color:#666;margin:32px 0 16px"><a href="/about.html">사이트 소개·문의</a> · <a href="/privacy.html">개인정보처리방침</a></p>
+</body>
+</html>
